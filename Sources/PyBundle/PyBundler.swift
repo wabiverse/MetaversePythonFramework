@@ -24,6 +24,9 @@
 import Foundation
 import Python
 import PythonKit
+#if os(Windows)
+  import WinSDK
+#endif
 
 public class PyBundler
 {
@@ -34,33 +37,60 @@ public class PyBundler
     pyInit()
   }
 
+  /// the standard library the interpreter runs from, nil when it uses the system python's own
   public var stdLibPath: String?
   public var libDynloadPath: String?
 
   public func pyInit()
   {
-    #if os(macOS)
-    let stdlib = "python/3.11/macOS/python-stdlib"
-    #elseif os(visionOS)
-    let stdlib = "python/3.11/xrOS/python-stdlib"
-    #elseif os(iOS)
-    let stdlib = "python/3.11/iOS/python-stdlib"
-    #else
-    let stdlib = "python/3.11/macOS/python-stdlib"
+    guard Py_IsInitialized() == 0 else { return }
+
+    #if os(macOS) || os(iOS) || os(visionOS)
+      // apple platforms link the interpreter into the app, so it runs from the standard library bundled here
+      #if os(macOS)
+        let stdlib = "python/3.11/macOS/python-stdlib"
+      #elseif os(visionOS)
+        let stdlib = "python/3.11/xrOS/python-stdlib"
+      #else
+        let stdlib = "python/3.11/iOS/python-stdlib"
+      #endif
+
+      guard
+        let stdLibPath = Bundle.module.path(forResource: stdlib, ofType: nil),
+        let libDynloadPath = Bundle.module.path(forResource: "\(stdlib)/lib-dynload", ofType: nil)
+      else { return }
+
+      self.stdLibPath = stdLibPath
+      self.libDynloadPath = libDynloadPath
+
+      setenv("PYTHONHOME", stdLibPath, 1)
+      setenv("PYTHONPATH", "\(stdLibPath):\(libDynloadPath)", 1)
+    #elseif os(Windows)
+      // pythonkit cannot see an already loaded python on windows, so hand it the very dll this links
+      if let library = Self.loadedPythonLibrary() {
+        _ = library.withCString { _putenv_s("PYTHON_LIBRARY", $0) }
+      }
     #endif
 
-    guard
-      let stdLibPath = Bundle.module.path(forResource: stdlib, ofType: nil),
-      let libDynloadPath = Bundle.module.path(forResource: "\(stdlib)/lib-dynload", ofType: nil)
-    else { return }
-
-    self.stdLibPath = stdLibPath
-    self.libDynloadPath = libDynloadPath
-
-    setenv("PYTHONHOME", stdLibPath, 1)
-    setenv("PYTHONPATH", "\(stdLibPath):\(libDynloadPath)", 1)
     Py_Initialize()
   }
+
+  #if os(Windows)
+    /// the path of the python dll py_initialize was linked from
+    private static func loadedPythonLibrary() -> String?
+    {
+      var module: HMODULE?
+      let flags = DWORD(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT)
+      let address = unsafeBitCast(Py_Initialize as @convention(c) () -> Void, to: LPCWSTR.self)
+      guard GetModuleHandleExW(flags, address, &module).boolValue else { return nil }
+
+      var path = [WCHAR](repeating: 0, count: Int(MAX_PATH) * 4)
+      let count = GetModuleFileNameW(module, &path, DWORD(path.count))
+      guard count > 0 else { return nil }
+
+      return String(decoding: path[..<Int(count)], as: UTF16.self)
+    }
+  #endif
 
   public func pyInfo()
   {

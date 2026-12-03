@@ -15,31 +15,64 @@ let package = Package(
       name: "Python",
       targets: ["PyBundle", "Python"]
     ),
+    /// just the interpreter, for c and c++ libraries that embed or extend python
+    .library(
+      name: "CPython",
+      targets: ["Python"]
+    ),
   ],
   dependencies: [
-    .package(url: "https://github.com/pvieito/PythonKit.git", from: "0.4.1"),
+    .package(url: "https://github.com/pvieito/PythonKit.git", from: "0.5.1"),
   ],
   targets: [
     .target(
       name: "PyBundle",
       dependencies: [
         "PythonKit",
-        .target(name: "Python")
+        .target(name: "Python"),
       ],
-      resources: [
-        .copy("Resources/python"),
-      ],
+      exclude: Python.excludes,
+      resources: Python.resources,
       swiftSettings: [
-        .interoperabilityMode(.C)
+        .interoperabilityMode(.C),
       ]
     ),
-    .binaryTarget(
-      name: "Python",
-      path: "Frameworks/3.11/Python.xcframework"
-    ),
+    Python.interpreter,
     .testTarget(
       name: "PyBundleTests",
       dependencies: ["PyBundle"]
     ),
   ]
 )
+
+/// where the interpreter comes from on the platform being built for
+enum Python
+{
+  #if os(Linux) || os(Windows)
+    /// the host's python, found through pkg-config on linux and through INCLUDE and LIB on windows
+    static let interpreter: Target = .systemLibrary(
+      name: "Python",
+      path: "Sources/SystemPython",
+      pkgConfig: "python3-embed",
+      providers: [
+        .apt(["python3-dev"]),
+        .yum(["python3-devel"]),
+      ]
+    )
+
+    /// the system python knows where its standard library lives, nothing is bundled
+    static let resources: [Resource] = []
+    static let excludes = ["Resources"]
+  #else
+    /// python built and patched for apple devices, one dynamic Python.framework per platform
+    /// so every library in the process shares a single interpreter
+    static let interpreter: Target = .binaryTarget(
+      name: "Python",
+      path: "Frameworks/3.11/Python.xcframework"
+    )
+
+    /// the standard library each apple platform loads at runtime
+    static let resources: [Resource] = [.copy("Resources/python")]
+    static let excludes: [String] = []
+  #endif
+}

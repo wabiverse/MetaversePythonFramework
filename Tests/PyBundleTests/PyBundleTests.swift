@@ -22,6 +22,7 @@
  * -------------------------------------------------------------- */
 
 import Foundation
+import PythonKit
 import XCTest
 @testable import PyBundle
 
@@ -32,20 +33,28 @@ final class PyBundleTests: XCTestCase
     PyBundler.shared.pyInit()
     PyBundler.shared.pyInfo()
 
-    XCTAssertTrue(FileManager.default.fileExists(atPath: PyBundler.shared.stdLibPath!, isDirectory: nil))
-
-    var pythonHome = ""
-    if let env = getenv("PYTHONHOME")
-    {
-      pythonHome = String(cString: env)
-    }
-    XCTAssertTrue(FileManager.default.fileExists(atPath: pythonHome))
-
-    let pythonPaths = pythonHome.components(separatedBy: ":")
-    for path in pythonPaths
-    {
-      XCTAssertTrue(FileManager.default.fileExists(atPath: path))
-    }
-    XCTAssertTrue(FileManager.default.fileExists(atPath: pythonHome))
+    let sys = Python.import("sys")
+    XCTAssertEqual(Int(sys.version_info.major), 3)
+    XCTAssertEqual(Int(Python.import("math").factorial(5)), 120)
   }
+
+  #if os(macOS) || os(iOS) || os(visionOS)
+    func testBundledStandardLibrary() throws
+    {
+      PyBundler.shared.pyInit()
+
+      let stdLibPath = try XCTUnwrap(PyBundler.shared.stdLibPath)
+      XCTAssertTrue(FileManager.default.fileExists(atPath: stdLibPath))
+
+      let pythonPath = try XCTUnwrap(ProcessInfo.processInfo.environment["PYTHONPATH"])
+      for path in pythonPath.components(separatedBy: ":")
+      {
+        XCTAssertTrue(FileManager.default.fileExists(atPath: path))
+      }
+
+      // the interpreter must run from the bundle, never from a python installed on the machine
+      let prefix = PythonKit.Python.import("sys")[dynamicMember: "prefix"].description
+      XCTAssertTrue(prefix.hasPrefix(stdLibPath), prefix)
+    }
+  #endif
 }

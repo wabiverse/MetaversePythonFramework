@@ -1,0 +1,4 @@
+module Python [system] {
+  header "shim.h"
+  export *
+}

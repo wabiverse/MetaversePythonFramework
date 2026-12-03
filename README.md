@@ -1,7 +1,8 @@
 # A Metaversal Python Framework
 
 A metaverse project for building a version of Python that can be embedded
-into a macOS, visionOS, iOS, tvOS or watchOS project.
+into a macOS, visionOS, iOS, tvOS or watchOS project, and for linking the system
+Python on Linux and Windows.
 
 **This branch builds a packaged version of Python 3.11.6**.
 Other Python versions are available by cloning other branches of the main
@@ -56,6 +57,20 @@ on both **x86_64** and **M1** hardware. This should enable the code to run on:
     * Apple TV (4th gen or later)
 * **watchOS** 4.0 or later, on:
     * Apple Watch (4th gen or later)
+
+## Linux and Windows
+
+On Linux and Windows the package links the host's own Python instead of a bundled one,
+under the same ``Python`` module name, so code written against it builds everywhere.
+
+* **Linux** finds it through ``pkg-config python3-embed``. Install the headers first,
+  ``apt install python3-dev`` or ``dnf install python3-devel``.
+* **Windows** uses a python.org install. Add its ``include`` folder to ``INCLUDE`` and its
+  ``libs`` folder to ``LIB``; ``pyconfig.h`` links the matching ``pythonXY.lib`` on its own.
+  A ``python3-embed.pc`` on ``PKG_CONFIG_PATH`` works too.
+
+Nothing is bundled on these platforms, the interpreter uses its own standard library, and
+``PyBundler.shared.stdLibPath`` stays ``nil``.
 
 ## Quickstart
 

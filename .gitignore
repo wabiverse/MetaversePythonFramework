@@ -17,3 +17,8 @@ tests/testbed/iOS
 *.gz
 *.DS_Store
 .swiftpm
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.pyc
+.idea/
