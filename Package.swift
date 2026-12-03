@@ -13,7 +13,7 @@ let package = Package(
   products: [
     .library(
       name: "Python",
-      targets: ["PyBundle", "Python"]
+      targets: Python.products
     ),
     /// just the interpreter, for c and c++ libraries that embed or extend python
     .library(
@@ -60,6 +60,9 @@ enum Python
       ]
     )
 
+    /// swiftpm only allows a system library in a product by itself, PyBundle brings it along
+    static let products = ["PyBundle"]
+
     /// the system python knows where its standard library lives, nothing is bundled
     static let resources: [Resource] = []
     static let excludes = ["Resources"]
@@ -70,6 +73,8 @@ enum Python
       name: "Python",
       path: "Frameworks/3.11/Python.xcframework"
     )
+
+    static let products = ["PyBundle", "Python"]
 
     /// the standard library each apple platform loads at runtime
     static let resources: [Resource] = [.copy("Resources/python")]
