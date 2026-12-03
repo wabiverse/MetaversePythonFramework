@@ -56,8 +56,8 @@ public class PyBundler
       #endif
 
       guard
-        let stdLibPath = Bundle.module.path(forResource: stdlib, ofType: nil),
-        let libDynloadPath = Bundle.module.path(forResource: "\(stdlib)/lib-dynload", ofType: nil)
+        let stdLibPath = Self.resource(stdlib),
+        let libDynloadPath = Self.resource("\(stdlib)/lib-dynload")
       else { return }
 
       self.stdLibPath = stdLibPath
@@ -73,6 +73,13 @@ public class PyBundler
     #endif
 
     Py_Initialize()
+  }
+
+  /// swift-bundler puts the resources of a bundle one folder deeper inside an app
+  private static func resource(_ path: String) -> String?
+  {
+    Bundle.module.path(forResource: path, ofType: nil)
+      ?? Bundle.module.path(forResource: "Contents/Resources/\(path)", ofType: nil)
   }
 
   #if os(Windows)
